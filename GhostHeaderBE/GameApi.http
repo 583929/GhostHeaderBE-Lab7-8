@@ -1,0 +1,142 @@
+@GameApi_HostAddress = http://localhost:5254
+# Đăng nhập xong, chép giá trị "token" trong response dán vào biến tương ứng bên dưới.
+@token = DAN_TOKEN_PLAYER_VAO_DAY
+@adminToken = DAN_TOKEN_ADMIN_VAO_DAY
+
+########## Công khai (không cần token) ##########
+
+### 1. Danh sách lớp nhân vật
+GET {{GameApi_HostAddress}}/api/classes
+
+### 2. Bảng giá gói nạp đang bán
+GET {{GameApi_HostAddress}}/api/topup-packages
+
+### 3. Đăng ký (luôn là Player; gửi kèm "role" cũng bị bỏ qua) → 201 + accountCode
+POST {{GameApi_HostAddress}}/api/auth/register
+Content-Type: application/json
+
+{
+  "username": "sinhvien01",
+  "password": "matkhau123"
+}
+
+### 4. Đăng nhập → { token, username, role }
+POST {{GameApi_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "sinhvien01",
+  "password": "matkhau123"
+}
+
+### 4b. Đăng nhập admin (tạo tự động từ mục SeedAdmin trong appsettings.json)
+POST {{GameApi_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "Admin@123"
+}
+
+########## Tài khoản (Player hoặc Admin) ##########
+
+### 5. Thông tin của tôi (số dư Xu, mã tài khoản)
+GET {{GameApi_HostAddress}}/api/accounts/me
+Authorization: Bearer {{token}}
+
+### 6. Đổi mật khẩu → 204 / 400 "Mật khẩu hiện tại không đúng"
+PUT {{GameApi_HostAddress}}/api/accounts/me/password
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "currentPassword": "matkhau123",
+  "newPassword": "matkhaumoi456"
+}
+
+########## Nhân vật ##########
+
+### 7. Nhân vật của tôi
+GET {{GameApi_HostAddress}}/api/characters
+Authorization: Bearer {{token}}
+
+### 8. Tạo nhân vật (classId: 1 Warrior, 2 Mage, 3 Archer) → 201
+POST {{GameApi_HostAddress}}/api/characters
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Thay Bua",
+  "classId": 2
+}
+
+### 9. Đổi tên (chỉ nhận name)
+PUT {{GameApi_HostAddress}}/api/characters/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "Thay Bua Moi"
+}
+
+### 10. Xóa nhân vật của mình → 204
+DELETE {{GameApi_HostAddress}}/api/characters/1
+Authorization: Bearer {{token}}
+
+### 11. Thăng cấp (không có body) → 200 / 409 khi đã cấp 100
+POST {{GameApi_HostAddress}}/api/characters/1/level-up
+Authorization: Bearer {{token}}
+
+########## Nạp tiền (người chơi) ##########
+
+### 12. Lịch sử đơn nạp của tôi
+GET {{GameApi_HostAddress}}/api/topups
+Authorization: Bearer {{token}}
+
+### 13. Tạo đơn nạp → 201 Pending / 409 nếu đang có đơn chờ duyệt
+POST {{GameApi_HostAddress}}/api/topups
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "packageId": 2
+}
+
+### 14. Hủy đơn đang chờ duyệt
+PUT {{GameApi_HostAddress}}/api/topups/1/cancel
+Authorization: Bearer {{token}}
+
+########## Quản trị (chỉ Admin: không token → 401, token Player → 403) ##########
+
+### 15. Danh sách đơn nạp (status: Pending | Approved | Rejected | Cancelled, bỏ trống = tất cả)
+GET {{GameApi_HostAddress}}/api/admin/topups?status=Pending
+Authorization: Bearer {{adminToken}}
+
+### 16. Duyệt đơn → cộng Xu vào tài khoản (duyệt lại → 409)
+PUT {{GameApi_HostAddress}}/api/admin/topups/1/approve
+Authorization: Bearer {{adminToken}}
+
+### 17. Từ chối đơn (note 3–255 ký tự)
+PUT {{GameApi_HostAddress}}/api/admin/topups/1/reject
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "note": "Không thấy giao dịch"
+}
+
+### 18. Tất cả tài khoản
+GET {{GameApi_HostAddress}}/api/admin/accounts
+Authorization: Bearer {{adminToken}}
+
+### 19. Tất cả nhân vật
+GET {{GameApi_HostAddress}}/api/admin/characters
+Authorization: Bearer {{adminToken}}
+
+### 20. Xóa nhân vật bất kỳ → 204 / 404
+DELETE {{GameApi_HostAddress}}/api/admin/characters/1
+Authorization: Bearer {{adminToken}}
+
+### Kiểm tra phân quyền: token Player gọi API admin → 403
+GET {{GameApi_HostAddress}}/api/admin/topups
+Authorization: Bearer {{token}}
